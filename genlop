@@ -108,7 +108,7 @@ sub grab_date {
 	}
 }
 
-sub datecompare ($) 
+sub datecompare ($)
 {
 	# datecompare( epoch )
 	# returns -1 if epoch is outside searchdates 1 and 2
@@ -203,11 +203,11 @@ sub order_logs (@)
 # provides help information
 sub help ()
 {
-	my $genlop    = colored("genlop ",          $COLORS{'blue'});
-	my $options   = colored("options",          $COLORS{'green'});
-	my $f         = colored("-f",               $COLORS{'green'});
-	my $catpkg    = colored("category/package", $COLORS{'green'});
-	my $Options   = colored("Options:",         $COLORS{'green'});
+	my $genlop  = colored("genlop ",          $COLORS{'blue'});
+	my $options = colored("options",          $COLORS{'green'});
+	my $f       = colored("-f",               $COLORS{'green'});
+	my $catpkg  = colored("category/package", $COLORS{'green'});
+	my $Options = colored("Options:",         $COLORS{'green'});
 
 	my $help =<<HELP;
 Usage: $genlop [$options] [$f logfile] [$catpkg]
@@ -1108,7 +1108,7 @@ foreach my $ebuild_arg (@targets)
 					}
 					elsif ($list_found && $unmerge_found)
 					{
-						print colored(" \* packages merged and unmerged:\n\n", 
+						print colored(" \* packages merged and unmerged:\n\n",
 							$COLORS{'blue'});
 					}
 					elsif ($list_found)
