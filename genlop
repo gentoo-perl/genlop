@@ -945,15 +945,22 @@ else
 	$before = time;
 }
 
-for my $logfile (@logfiles) {
+my $ignored_ct = 0;
+for my $log_i (0..scalar @logfiles-1) {
+	my $logfile = $logfiles[$log_i - $ignored_ct];
 	if (!-r $logfile)
 	{
 		print color 'bold yellow';
 		print "!!! Warning: logfile $logfile not readable or not found.";
 		print color 'reset';
 		print "\n";
+		splice(@logfiles, $log_i - $ignored_ct, 1);
+		$ignored_ct += 1;
 	}
-	print "using logfile " . $logfile . "\n";
+	else
+	{
+		print "using logfile " . $logfile . "\n";
+	}
 }
 
 help() if ($help_found);
