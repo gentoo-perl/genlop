@@ -165,6 +165,10 @@ specified. If you don't remember the exact ebuild name, use -s and perform
 a regexp search
 .br
 genlop -si ftp --start-date last monday --end-date last monday
+.LP
+You want to know the estimated build time of packages in a pretended merge (e.g., glibc)
+.br
+emerge -p glibc | genlop -p
 .SH "REQUIREMENTS"
 Perl module Date::Manip is required for genlop to work.
 .br
