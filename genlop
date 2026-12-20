@@ -899,6 +899,11 @@ GetOptions ("h|?|help" => \$help_found,
 			"f=s" => \@logfiles)
 			or help();
 
+for my $arg (@ARGV)
+{
+	push @targets, $arg;
+}
+
 if (@after_in)
 {
 	my $after_args = join(' ', @after_in);
@@ -906,7 +911,7 @@ if (@after_in)
 	unless ($after)
 	{
 		print color 'bold red';
-		print "!!! Error:", " invalid date format (try mm/dd/yyyy)";
+		print "!!! Error: --start-date uses invalid date format '$after_args' (try mm/dd/yyyy)";
 		print color 'reset';
 		print "\n";
 		exit -1;
@@ -914,7 +919,7 @@ if (@after_in)
 	if (($after <=> time) == 1)
 	{
 		print color 'bold red';
-		print "!!! Error:", " --after $after_args is in the future";
+		print "!!! Error: --start-date $after_args is in the future";
 		print color 'reset';
 		print "\n";
 		exit -1;
@@ -933,7 +938,7 @@ if (@before_in)
 	unless ($before)
 	{
 		print color 'bold red';
-		print "!!! Error:", " invalid date format (try 'mm/dd/yyyy': enclose in quotes)";
+		print "!!! Error: --end-date uses invalid date format '$before_args' (try mm/dd/yyyy)";
 		print color 'reset';
 		print "\n";
 		exit -1;
@@ -959,6 +964,7 @@ for my $log_i (0..scalar @logfiles-1) {
 	}
 	else
 	{
+		$file_found = 1;
 		print "using logfile " . $logfile . "\n";
 	}
 }

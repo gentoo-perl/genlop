@@ -46,7 +46,7 @@ category/ebuild\-version (eg. app\-portage/genlop\-0.16.3)
 .br
 .HP
 .I datespec 
-( argument to the --date option ) may be supplied in any form 
+( argument to the --start-date and --end-date options ) may be supplied in any form 
 parsed by Date::Manip e.g.
 .br
 yesterday
@@ -101,8 +101,11 @@ display unmerges.
 \fB\-v \-\-version\fR
 output version information.
 .TP 
-\fB\-\-date startdate [--date enddate]\fR
-will only select events between startdate and enddate, if enddate is not specified, examined period will be from startdate to current time.
+\fB\-\-start\-date\fR
+only show events after start\-date
+.TP 
+\fB\-\-end\-date\fR
+only show events before end\-date
 .TP 
 \fB\-p \-\-pretend\fR
 take output from a pretending emerge and calculate estimated build time.
@@ -110,11 +113,6 @@ take output from a pretending emerge and calculate estimated build time.
 \fB\-c \-\-current\fR
 show the current merge in action.
 .LP 
-Please note that short options may be bundled and that
-.B \-t
-and
-.B \-l
-cannot be used together.
 .SH "EXAMPLES"
 .LP 
 The simplest way to use genlop is
@@ -155,17 +153,17 @@ genlop \-s gen[lt]o
 .LP 
 what was it that I installed last week ?
 .br 
-genlop -l --date last week
+genlop -l --start-date last week
 .LP 
 and the week before that ?
 .br 
-genlop -l --date 2 weeks ago --date last week
+genlop -l --start-date 2 weeks ago --end-date last week
 .LP
 You have installed an ftp server on monday and you want to know what USE was
 specified. If you don't remember the exact ebuild name, use -s and perform
 a regexp search
 .br
-genlop -si ftp --date last monday --date last monday
+genlop -si ftp --start-date last monday --end-date last monday
 .SH "REQUIREMENTS"
 Perl module Date::Manip is required for genlop to work.
 .br
