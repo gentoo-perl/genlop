@@ -22,7 +22,7 @@ use warnings;
 use POSIX;
 
 use Date::Manip;
-use Getopt::Long;
+use Getopt::Long qw(:config no_ignore_case);
 use File::Basename;
 use List::Util qw(min sum);
 use LWP::Simple;
@@ -887,7 +887,7 @@ GetOptions ("h|?|help" => \$help_found,
 			"n|nocolor" => \$ENV{'ANSI_COLORS_DISABLED'},
 			"l|list" => \$list_found,
 			"v|version" => \$version_found,
-			"search" => \$search_found,
+			"s|search" => \$search_found,
 			"S" => \$ssearch_found,
 			"i|info" => \$info_found,
 			"g|gmt" => \$gmt_found,
