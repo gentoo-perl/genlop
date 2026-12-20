@@ -96,6 +96,18 @@ sub get_logdir() {
 	$log_dir = '/var/log' if ($log_dir eq "");
 }
 
+sub grab_date {
+	# called in GetOptions
+	# kind of hacky workaround to not break bundling
+	# and permit quoteless dates
+	my ($opt, $val) = @_;
+	my $target = $opt eq 'start-date' ? \@after_in : \@before_in;
+	push @$target, $val;
+	while (@ARGV && $ARGV[0] !~ /^-/) {
+		push @$target, shift @ARGV;
+	}
+}
+
 sub datecompare ($) 
 {
 	# datecompare( epoch )
@@ -877,15 +889,6 @@ sub rsync() {
 get_eprefix;
 get_logdir;
 help() if (!$ARGV[0]);
-
-sub grab_date {
-	my ($opt, $val) = @_;
-	my $target = $opt eq 'start-date' ? \@after_in : \@before_in;
-	push @$target, $val;
-	while (@ARGV && $ARGV[0] !~ /^-/) {
-		push @$target, shift @ARGV;
-	}
-}
 
 # argument parsing
 GetOptions ("h|?|help" => \$help_found,
