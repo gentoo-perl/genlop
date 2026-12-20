@@ -22,7 +22,7 @@ use warnings;
 use POSIX;
 
 use Date::Manip;
-use Getopt::Long qw(:config no_ignore_case);
+use Getopt::Long qw(:config no_ignore_case bundling);
 use File::Basename;
 use List::Util qw(min sum);
 use LWP::Simple;
@@ -878,6 +878,15 @@ get_eprefix;
 get_logdir;
 help() if (!$ARGV[0]);
 
+sub grab_date {
+	my ($opt, $val) = @_;
+	my $target = $opt eq 'start-date' ? \@after_in : \@before_in;
+	push @$target, $val;
+	while (@ARGV && $ARGV[0] !~ /^-/) {
+		push @$target, shift @ARGV;
+	}
+}
+
 # argument parsing
 GetOptions ("h|?|help" => \$help_found,
 			"c|current" => \$current_found,
@@ -893,8 +902,8 @@ GetOptions ("h|?|help" => \$help_found,
 			"g|gmt" => \$gmt_found,
 			"r|rsync" => \$rsync_found,
 			"e|ebuild" => \$ebuild_found,
-			"end-date=s{1,}" => \@before_in,
-			"start-date=s{1,}" => \@after_in,
+			"end-date=s" => \&grab_date,
+			"start-date=s" => \&grab_date,
 			"q" => \$online_query,
 			"f=s" => \@logfiles)
 			or help();
