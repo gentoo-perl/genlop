@@ -17,18 +17,16 @@
 #    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #
 
-# TODO: dberkholz recommended changing --date <string> [--date <string>]
-#       to --start-date and --end-date to alleviate confusion like
-#       http://bugs.gentoo.org/show_bug.cgi?id=128194#c0
-
 use strict;
 use warnings;
 use POSIX;
-use Term::ANSIColor;
+
 use Date::Manip;
-use LWP::Simple;
+use Getopt::Long;
 use File::Basename;
 use List::Util qw(min sum);
+use LWP::Simple;
+use Term::ANSIColor;
 
 my $version  = "9999";
 my @logfiles = ();
@@ -68,6 +66,14 @@ my (
 	$log_dir
 );
 
+# wow, this is ugly...
+($date_found, $search_found, $unmerge_found, $list_found, $file_found,
+	$time_found, $help_found, $current_found, $pretend_found, $version_found,
+	$info_found, $gmt_found, $rsync_found, $ssearch_found, $online_query)
+= (0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0);
+
 # variabili globali del programma
 my ($e_start, $e_end, $search_string, $m_count, $ebuild_found);
 
@@ -76,7 +82,7 @@ my ($fh, $elog);
 my @targets;
 my $progname = basename($0);
 
-my ($userdate1, $userdate2, $searchdate1, $searchdate2);
+my (@before_in, @after_in, $before, $after);
 
 sub get_eprefix() {
 	$eprefix = qx{portageq envvar EPREFIX};
@@ -96,17 +102,15 @@ sub datecompare ($)
 	# returns -1 if epoch is outside searchdates 1 and 2
 	# returns 1 if inside
 	# returns undefined for errors
-	# expects searchdate1 to be before searchdate2 and neither should be in
-	# the future (but it's probably ok if searchdate2 is)
-	die if (!$searchdate1);
-	die if (!$searchdate2);
+	# expects `after` to be before `before` and neither should be in
+	# the future (but it's probably ok if `before` is)
 	my $epochdate = $_[0];
-	if (($epochdate <=> $searchdate1) < 0)
+	if (($epochdate <=> $before) > 0)
 	{
 		# epoch is outside period
 		return -1;
 	}
-	elsif (($epochdate <=> $searchdate2) > 0)
+	elsif (defined $after && ($epochdate <=> $after) < 0)
 	{
 		# epoch is outside period
 		return -1;
@@ -115,7 +119,6 @@ sub datecompare ($)
 	{
 		return 1;
 	}
-	#TODO check that it's actually the case
 }
 
 # test a file, before opening it for reading
@@ -185,179 +188,14 @@ sub order_logs (@)
 	return sort { $ordered{$a} <=> $ordered{$b} } keys %ordered;
 }
 
-# parse(arg), a hacked-up version of getopts
-# sets (global) variables for options and returns.
-# non option arguments are pushed into a (global) array
-#
-# FIXME Getopt::Long would be much better
-sub parse ($)
-{
-	my $arg    = $_[0];
-	my $nexist = 0;
-	chomp $arg;
-
-	# long (--foo) options
-	if ($arg =~ /^--/)
-	{
-		LSWITCH:
-		{
-			$current_found = 1, last LSWITCH if ($arg eq "--current");
-			$pretend_found = 1, last LSWITCH if ($arg eq "--pretend");
-			$help_found    = 1, last LSWITCH if ($arg eq "--help");
-			$time_found    = 1, last LSWITCH if ($arg eq "--time");
-			$unmerge_found = 1, last LSWITCH if ($arg eq "--unmerge");
-			$ENV{'ANSI_COLORS_DISABLED'} = 1, last LSWITCH
-				if ($arg eq "--nocolor");
-			$list_found    = 1, last LSWITCH if ($arg eq "--list");
-			$version_found = 1, last LSWITCH if ($arg eq "--version");
-			$search_found  = 1, last LSWITCH if ($arg eq "--search");
-			$info_found    = 1, last LSWITCH if ($arg eq "--info");
-			$gmt_found     = 1, last LSWITCH if ($arg eq "--gmt");
-			$rsync_found   = 1, last LSWITCH if ($arg eq "--rsync");
-
-			if ($arg eq "--date")
-			{
-				$date_found = 1;
-				if (!$userdate1)
-				{
-					help() if !$ARGV[0];
-					$userdate1 = ParseDate(\@ARGV);
-					unless (UnixDate($userdate1, "%s"))
-					{
-						print color 'bold red';
-						print "!!! Error:", " invalid date format (try mm/dd/yyyy)";
-						print color 'reset';
-						print "\n";
-						exit -1;
-					}
-					if ((UnixDate($userdate1, "%s") <=> time) <= 0)
-					{
-						$searchdate1 = UnixDate($userdate1, "%s");
-						$searchdate2 = time;
-					}
-					else
-					{
-						die "Date $userdate1 is in the future, not good\n";
-					}
-				}
-				elsif (!$userdate2)
-				{
-					$userdate2 = ParseDate(\@ARGV);
-					unless (UnixDate($userdate2, "%s"))
-					{
-						print color 'bold red';
-						print "!!! Error:", " invalid date format (try mm/dd/yyyy)";
-						print color 'reset';
-						print "\n";
-						exit -1;
-					}
-					if ((UnixDate($userdate1, "%s") <=> UnixDate($userdate2, "%s")) <= 0)
-					{
-						$searchdate2 = UnixDate($userdate2, "%s");
-					}
-					else
-					{
-						$searchdate2 = $searchdate1;
-						$searchdate1 = UnixDate($userdate2, "%s");
-					}
-				}
-				else
-				{
-					print "too many --date arguments ?\n";
-					die;
-				}
-				last LSWITCH;
-			}
-			$nexist = $arg;
-		}    # END LSWITCH
-		if ($nexist)
-		{
-
-			# This is the standard error message
-			print color 'bold red';
-			print "!!! Error: $nexist, invalid option.";
-			print color 'reset';
-			print "\n";
-			exit -1;
-		}
-		return 0;
-	}
-
-	# short bsd-style options
-	if ($arg =~ /^-.*/)
-	{
-		until ($arg eq "-")
-		{
-			my $opt = chop($arg);
-			SSWITCH:
-			{
-				$help_found                  = 1, last SSWITCH if ($opt eq "h");
-				$help_found                  = 1, last SSWITCH if ($opt eq "?");
-				$time_found                  = 1, last SSWITCH if ($opt eq "t");
-				$unmerge_found               = 1, last SSWITCH if ($opt eq "u");
-				$ENV{'ANSI_COLORS_DISABLED'} = 1, last SSWITCH if ($opt eq "n");
-				$list_found                  = 1, last SSWITCH if ($opt eq "l");
-				$search_found                = 1, last SSWITCH if ($opt eq "s");
-				$version_found               = 1, last SSWITCH if ($opt eq "v");
-				$info_found                  = 1, last SSWITCH if ($opt eq "i");
-				$online_query                = 1, last SSWITCH if ($opt eq "q");
-				$ssearch_found               = 1, last SSWITCH if ($opt eq "S");
-				$current_found               = 1, last SSWITCH if ($opt eq "c");
-				$pretend_found               = 1, last SSWITCH if ($opt eq "p");
-				$rsync_found                 = 1, last SSWITCH if ($opt eq "r");
-				$gmt_found                   = 1, last SSWITCH if ($opt eq "g");
-				$ebuild_found                = 1, last SSWITCH if ($opt eq "e");
-
-				if ($opt eq "f")
-				{
-					if (!$ARGV[0])
-					{
-						print color 'bold red';
-						print "!!! Error: no logfile specified.";
-						print color 'reset';
-						print "\n";
-						exit -1;
-					}
-					$file_found = 1;
-					if (!-r $ARGV[0])
-					{
-						print color 'bold yellow';
-						print "!!! Warning: logfile $ARGV[0] not readable or not found.";
-						print color 'reset';
-						print "\n";
-						shift @ARGV;
-						last SSWITCH;
-					}
-					print "using logfile " . $ARGV[0] . "\n";
-					push @logfiles, shift(@ARGV);
-					last SSWITCH;
-				}
-				$nexist = $opt;
-			}    # END SSWITCH
-		}
-		if ($nexist)
-		{
-			print color 'bold red';
-			print "!!! Error: \-$nexist, invalid option.";
-			print color 'reset';
-			print "\n";
-			exit -1;
-		}
-		return 0;
-	}
-	push @targets, $arg;
-	return 0;
-}
-
 # provides help information
 sub help ()
 {
-	my $genlop  = colored("genlop ",          $COLORS{'blue'});
-	my $options = colored("options",          $COLORS{'green'});
-	my $f       = colored("-f",               $COLORS{'green'});
-	my $catpkg  = colored("category/package", $COLORS{'green'});
-	my $Options = colored("Options:",         $COLORS{'green'});
-	my $dateStr = colored("--date",           $COLORS{'green'});
+	my $genlop    = colored("genlop ",          $COLORS{'blue'});
+	my $options   = colored("options",          $COLORS{'green'});
+	my $f         = colored("-f",               $COLORS{'green'});
+	my $catpkg    = colored("category/package", $COLORS{'green'});
+	my $Options   = colored("Options:",         $COLORS{'green'});
 
 	my $help =<<HELP;
 Usage: $genlop [$options] [$f logfile] [$catpkg]
@@ -382,18 +220,15 @@ $Options
   -u  show when packages have been unmerged.
   -v  display genlop version and exit.
 
-  $dateStr datestring1 [$dateStr datestring2] only shows results between
-    datestring1 and datestring2.
-    datestring2 defaults to "now" if not explicitly set.
-    (e.g. genlop --list --date 3 days ago) shows packages emerged since this
-    time three days ago.
+  --start-date  show packages emerged since this time.
+  --end-date    show packages emerged before this time.
 
 This program is licensed under the GPL v2. See COPYING.
 For further info about genlop please read the man page.
 HELP
 
 	# Color each option green
-	$help =~ s/^  (-.)/"  " . &colored($1, $COLORS{'green'})/gme;
+	$help =~ s/^  (--?.+?) /"  " . &colored($1, $COLORS{'green'})/gme;
 
 	print $help;
 	exit 0
@@ -1043,8 +878,83 @@ get_eprefix;
 get_logdir;
 help() if (!$ARGV[0]);
 
-# parse arguments
-parse(shift @ARGV) while ($ARGV[0]);
+# argument parsing
+GetOptions ("h|?|help" => \$help_found,
+			"c|current" => \$current_found,
+			"p|pretend" => \$pretend_found,
+			"t|time" => \$time_found,
+			"u|unmerge" => \$unmerge_found,
+			"n|nocolor" => \$ENV{'ANSI_COLORS_DISABLED'},
+			"l|list" => \$list_found,
+			"v|version" => \$version_found,
+			"search" => \$search_found,
+			"S" => \$ssearch_found,
+			"i|info" => \$info_found,
+			"g|gmt" => \$gmt_found,
+			"r|rsync" => \$rsync_found,
+			"e|ebuild" => \$ebuild_found,
+			"end-date=s{1,}" => \@before_in,
+			"start-date=s{1,}" => \@after_in,
+			"q" => \$online_query,
+			"f=s" => \@logfiles)
+			or help();
+
+if (@after_in)
+{
+	my $after_args = join(' ', @after_in);
+	$after = UnixDate(ParseDate($after_args), "%s");
+	unless ($after)
+	{
+		print color 'bold red';
+		print "!!! Error:", " invalid date format (try mm/dd/yyyy)";
+		print color 'reset';
+		print "\n";
+		exit -1;
+	}
+	if (($after <=> time) == 1)
+	{
+		print color 'bold red';
+		print "!!! Error:", " --after $after_args is in the future";
+		print color 'reset';
+		print "\n";
+		exit -1;
+	}
+	$date_found = 1;
+}
+else
+{
+	$after = undef;
+}
+
+if (@before_in)
+{
+	my $before_args = join(' ', @before_in);
+	$before = UnixDate(ParseDate($before_args), "%s");
+	unless ($before)
+	{
+		print color 'bold red';
+		print "!!! Error:", " invalid date format (try 'mm/dd/yyyy': enclose in quotes)";
+		print color 'reset';
+		print "\n";
+		exit -1;
+	}
+	$date_found = 1;
+}
+else
+{
+	$before = time;
+}
+
+for my $logfile (@logfiles) {
+	if (!-r $logfile)
+	{
+		print color 'bold yellow';
+		print "!!! Warning: logfile $logfile not readable or not found.";
+		print color 'reset';
+		print "\n";
+	}
+	print "using logfile " . $logfile . "\n";
+}
 
 help() if ($help_found);
 if ($version_found)

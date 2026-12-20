@@ -28,7 +28,7 @@ _genlop()
 	case "${cur}" in
 		-*)
 			args='-c -e -f -h -i -g -l -n -p -r -s -S -t -u -v'
-			args="${args} --current --date --file --gmt --help \
+			args="${args} --current --start-date --end-date --file --gmt --help \
 				--info --list --nocolor --pretend --rsync \
 				--search --time --unmerge --version"
 			COMPREPLY=( $( compgen -W "${args}" -- ${cur} ) )
